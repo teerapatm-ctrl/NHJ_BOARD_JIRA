@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Pond — Jira Test Tracker</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background:#f6f7f9; color:#1b1f24; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Sarabun",Tahoma,sans-serif; font-size:14px; line-height:1.45; }
+.wrap { max-width:1100px; margin:0 auto; padding:16px; }
+h1 { font-size:18px; margin:0 0 2px; }
+.sub { color:#5b6470; font-size:12px; margin-bottom:6px; }
+.snap { font-size:11px; color:#8a929b; margin-bottom:14px; }
+.summary { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.stat { background:#fff; border:1px solid #e3e6ea; border-radius:10px; padding:10px 14px; min-width:120px; flex:1 1 120px; }
+.stat .n { font-size:22px; font-weight:700; }
+.stat .l { font-size:11px; color:#5b6470; text-transform:uppercase; letter-spacing:.04em; }
+.stat.dev { border-color:#2f6feb; background:#eef3ff; }
+.stat.dev .n { color:#2f6feb; }
+.controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+.controls input[type=text] { flex:1 1 220px; padding:8px 10px; border:1px solid #d6dade; border-radius:8px; font-size:13px; }
+.controls label { font-size:12px; color:#3a4149; display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+.group { margin-bottom:22px; }
+.group h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#3a4149; border-bottom:2px solid #e3e6ea; padding-bottom:6px; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+.group.dev h2 { color:#2f6feb; border-color:#2f6feb; }
+.badge { background:#e3e6ea; color:#3a4149; border-radius:20px; padding:1px 9px; font-size:11px; font-weight:600; }
+.group.dev .badge { background:#2f6feb; color:#fff; }
+.card { background:#fff; border:1px solid #e3e6ea; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; gap:10px; align-items:flex-start; }
+.card.tested { background:#f1f7f1; border-color:#bfe0bf; }
+.chk { margin-top:2px; transform:scale(1.25); cursor:pointer; flex:0 0 auto; }
+.cbody { flex:1 1 auto; min-width:0; }
+.crow1 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.key { font-weight:700; color:#2f6feb; text-decoration:none; }
+.key:hover { text-decoration:underline; }
+.type { font-size:10px; padding:1px 6px; border-radius:4px; background:#eceff2; color:#5b6470; text-transform:uppercase; }
+.type.bug { background:#fde8e8; color:#c0392b; }
+.prio { font-size:11px; color:#7a828c; }
+.due { font-size:11px; color:#7a828c; }
+.due.over { color:#c0392b; font-weight:600; }
+.upd { font-size:11px; color:#9aa1a9; margin-left:auto; }
+.sum { margin:3px 0 0; word-break:break-word; }
+.card.tested .sum { color:#5b6470; }
+.note { width:100%; margin-top:6px; padding:5px 8px; border:1px solid #e3e6ea; border-radius:6px; font-size:12px; font-family:inherit; resize:vertical; min-height:30px; display:none; }
+.card.tested .note, .note.has { display:block; }
+.tstamp { font-size:10px; color:#5a9e5a; margin-top:4px; }
+.notebtn { font-size:11px; color:#7a828c; background:none; border:none; cursor:pointer; padding:2px 0; }
+.empty { color:#9aa1a9; font-size:12px; padding:6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>QA Pond — Jira Test Tracker</h1>
+  <div class="sub">board "งานของ QA-Pond ภาพรวม Outstanding" • labels = QA-Pond, parent = X10-3 • สถานะ <b>TO ASSIGNED → In Progress → DEVELOP → FIXED</b></div>
+  <div class="snap" id="snap"></div>
+
+  <div id="summary" class="summary"></div>
+
+  <div class="controls">
+    <input id="search" type="text" placeholder="ค้นหา key หรือ summary…">
+    <label><input type="checkbox" id="hideTested"> ซ่อนที่เทสแล้ว</label>
+    <label><input type="checkbox" id="onlyDev"> เฉพาะ DEVELOP</label>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script>
+const SNAPSHOT = "2026-06-27";
+const SITE = "https://ngernhaijai.atlassian.net";
+const ORDER = ["TO ASSIGNED", "In Progress", "DEVELOP", "FIXED"];
+const LS_TEST = "qa_pond_tested_v1";
+const LS_PREF = "qa_pond_pref_v1";
+
+const ISSUES = [{"key":"X10-207","summary":"[UAT][Collection System] A008 set เป็น prohibit แต่ระบบ assign งาน","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-26T09:22:32.034+0700","due":"2026-06-26"},{"key":"X10-205","summary":"[UAT][Collection System] ระบบ Assign ให้กับ OA ที่ไม่รับงาน","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-26T09:22:27.753+0700","due":"2026-06-26"},{"key":"X10-190","summary":"[UAT][Collection System] task assign แสดง status \"transfer to multiple\" ไม่ถูกต้อง","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-27T17:09:47.098+0700","due":"2026-06-26"},{"key":"X10-225","summary":"[UAT][Collection System] งานที่ควรถูก new ไม่โดน new","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-27T17:09:35.895+0700","due":"2026-06-29"},{"key":"X10-222","summary":"[UAT][Collection System] OA Field แจกงานพื้นที่ไม่รับงาน","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-26T09:22:38.675+0700","due":"2026-06-29"},{"key":"X10-240","summary":"[UAT][Collection System] งานมี On Hand 2 เจ้า","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-27T17:10:13.183+0700","due":"2026-07-01"},{"key":"X10-237","summary":"[UAT][Collection System][Sen Email]กรณี Move แสดงข้อมูล assigntoao และ oa_status ไม่ถูกต้อง","status":"FIXED","type":"Bug","priority":"Medium","updated":"2026-06-27T17:09:20.119+0700","due":"2026-07-01"},{"key":"X10-184","summary":"[Smoke Test -2][Collection System] DPD 94 แต่ไม่เปลี่ยน bucket หรือแจกงาน new","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T14:51:42.341+0700","due":"2026-06-24"},{"key":"X10-202","summary":"[UAT][Collection System] กรณีลูกค้าเข้า Restructure ระบบแสดง OA Status เป็น Current ซึ่งไม่ถูกต้อง","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-26T16:05:52.042+0700","due":"2026-06-26"},{"key":"X10-191","summary":"[UAT][Collection System] transfer กับ new ที่อยู่ในวันเดียวกัน → แสดงแยก log แต่วันที่เป็นวันเดียวกัน ","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T16:29:33.934+0700","due":"2026-06-26"},{"key":"X10-189","summary":"[UAT][Collection System] ระบบ Assign งานสัญญา multiple ที่มี follow ไม่ถูกต้อง ","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-26T16:01:35.681+0700","due":"2026-06-26"},{"key":"X10-182","summary":"[Smoke Test -2][UAT][Collection System] หน้า Task No Assign ไม่แสดงข้อมูล previous OA","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T16:52:36.539+0700","due":"2026-06-26"},{"key":"X10-233","summary":"[UAT][Collection System] adhoc Reassign เคสย่ำOA 3 เดือน task ไม่โดน re assign","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-26T16:40:50.632+0700","due":"2026-06-29"},{"key":"X10-246","summary":"[UAT][Collection System] กรณี Move งานไปให้ OA เจ้าอื่นได้สำเร็จ แต่งานมาอยู่ใน Task on assign ","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T17:17:05.459+0700","due":"2026-07-01"},{"key":"X10-244","summary":"[UAT][Collection System] งาน bucket 2 แจกงานให้ Internal","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T23:30:40.891+0700","due":"2026-07-01"},{"key":"X10-243","summary":"[UAT][Collection System] channel แสดงไม่ถูกต้อง","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T15:01:34.623+0700","due":"2026-07-01"},{"key":"X10-242","summary":"[UAT][Collection System] ​Task Move เมื่อวาน DPD 124 มาวันนี้ DPD 125 โดน assign ไป no assign","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T11:34:20.368+0700","due":"2026-07-01"},{"key":"X10-221","summary":"[UAT][Collection System] กด adhoc re-assign แล้ว task status transfer ไม่ถูกต้อง","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T15:12:28.869+0700","due":"2026-07-01"},{"key":"X10-216","summary":"[UAT][Collection System] งาน on hand ใน prod status ที่ X10 Collection แสดงเป็น Close และ new ","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-24T23:44:07.733+0700","due":"2026-07-01"},{"key":"X10-214","summary":"[UAT][Collection System] งาน Repo Restructure Current ที่ assign date ไม่ใช่ภายในเดือน ข้อมูลหาย","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-25T23:00:57.142+0700","due":"2026-07-01"},{"key":"X10-235","summary":"[UAT][Collection System] Contract Multiple bucket1 โดนลากไป bucket 2 ตามเพื่อน channel หน้า task list แสดงเป็น call (ควรแสดงเป็น field ตาม  oa ที่รับงาน)[UAT][Collection System] ","status":"DEVELOP","type":"Bug","priority":"Medium","updated":"2026-06-27T15:04:14.993+0700","due":"2026-07-03"},{"key":"X10-203","summary":"[UAT][Collection System] Contract Status ใน File OA Assignment ให้แสดง ข้อมูลตรงกับ Contract Status บน LMS","status":"TO ASSIGNED","type":"Task","priority":"Medium","updated":"2026-06-27T11:51:13.554+0700","due":"2026-06-26"},{"key":"X10-220","summary":"[UAT][Collection System] กด adhoc re-assign แล้วระบบ re ไม่ถูก","status":"TO ASSIGNED","type":"Bug","priority":"Medium","updated":"2026-06-27T11:48:21.354+0700","due":"2026-06-29"},{"key":"X10-254","summary":"[UAT][Collection System] OA status ไม่อัพเดทเป็น restructure","status":"TO ASSIGNED","type":"Bug","priority":"Medium","updated":"2026-06-27T11:36:56.248+0700","due":"2026-07-01"},{"key":"X10-252","summary":"[UAT][Collection System] งาน VIP ยังคงติดตามงานวันที่เป็นวันหยุดอยู่","status":"TO ASSIGNED","type":"Bug","priority":"Medium","updated":"2026-06-27T12:20:25.235+0700","due":"2026-07-01"},{"key":"X10-172","summary":"[Smoke Test -2][Collection System] กรณี  Multiple Contract  ระบบแสดงข้อมูล Contract ไม่ถูกต้อง","status":"TO ASSIGNED","type":"Bug","priority":"Medium","updated":"2026-06-27T17:24:22.356+0700","due":"2026-07-01"},{"key":"X10-248","summary":"[UAT][Collection System] งาน A069 รับงานในฐานะ OA Field แต่ group แสดงเป็น OA CALL","status":"TO ASSIGNED","type":"Bug","priority":"Medium","updated":"2026-06-27T12:16:05.673+0700","due":"2026-07-03"},{"key":"X10-215","summary":"[UAT][Collection System] กรณีมี OA รับงาน 2 เจ้า แต่มีงานเดียวในแต่ละพื้นที่ ระบบจะไปแจกงาน OA แรก ก่อนโดยไม่แบ่งให้ OA อีกเจ้าเลย","status":"In Progress","type":"Bug","priority":"Medium","updated":"2026-06-25T10:51:12.868+0700","due":"2026-06-29"}];
+
+function loadState(){ try { return JSON.parse(localStorage.getItem(LS_TEST)) || {}; } catch(e){ return {}; } }
+function saveState(s){ localStorage.setItem(LS_TEST, JSON.stringify(s)); }
+function loadPref(){ try { return JSON.parse(localStorage.getItem(LS_PREF)) || {}; } catch(e){ return {}; } }
+function savePref(p){ localStorage.setItem(LS_PREF, JSON.stringify(p)); }
+
+let STATE = loadState();
+let PREF = loadPref();
+const TODAY = new Date(SNAPSHOT + "T00:00:00");
+
+function fmtDate(s){ if(!s) return ""; const d=new Date(s); if(isNaN(d)) return ""; return d.toLocaleDateString("th-TH",{day:"2-digit",month:"short"}); }
+function isOverdue(due){ if(!due) return false; return new Date(due+"T00:00:00") < TODAY; }
+
+function renderSummary(){
+  const counts={}; ORDER.forEach(s=>counts[s]=0);
+  let devTested=0, devTotal=0;
+  ISSUES.forEach(i=>{ if(counts[i.status]!=null) counts[i.status]++; if(i.status==="DEVELOP"){ devTotal++; if(STATE[i.key]&&STATE[i.key].tested) devTested++; }});
+  const el=document.getElementById("summary"); el.innerHTML="";
+  ORDER.forEach(s=>{
+    const d=document.createElement("div"); d.className="stat"+(s==="DEVELOP"?" dev":"");
+    let extra = s==="DEVELOP" ? `<div class="l" style="margin-top:4px;color:#2f6feb">เทสแล้ว ${devTested}/${devTotal}</div>` : "";
+    d.innerHTML=`<div class="n">${counts[s]}</div><div class="l">${s}</div>${extra}`; el.appendChild(d);
+  });
+}
+
+function passFilter(i){
+  const q=(PREF.search||"").toLowerCase().trim();
+  if(q && !(i.key.toLowerCase().includes(q)||i.summary.toLowerCase().includes(q))) return false;
+  if(PREF.onlyDev && i.status!=="DEVELOP") return false;
+  if(PREF.hideTested && STATE[i.key] && STATE[i.key].tested) return false;
+  return true;
+}
+
+function renderCards(){
+  const root=document.getElementById("content"); root.innerHTML="";
+  ORDER.forEach(status=>{
+    const all=ISSUES.filter(i=>i.status===status).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+    const list=all.filter(passFilter);
+    if(all.length===0) return;
+    const g=document.createElement("div"); g.className="group"+(status==="DEVELOP"?" dev":"");
+    g.innerHTML=`<h2>${status} <span class="badge">${list.length}${list.length!==all.length?"/"+all.length:""}</span></h2>`;
+    if(list.length===0){ const e=document.createElement("div"); e.className="empty"; e.textContent="(ซ่อนตามตัวกรอง)"; g.appendChild(e); }
+    list.forEach(i=>g.appendChild(card(i)));
+    root.appendChild(g);
+  });
+}
+
+function card(i){
+  const st=STATE[i.key]||{};
+  const c=document.createElement("div"); c.className="card"+(st.tested?" tested":"");
+  const chk=document.createElement("input"); chk.type="checkbox"; chk.className="chk"; chk.checked=!!st.tested; chk.title="ทำเครื่องหมายว่าเทสแล้ว";
+  chk.onchange=()=>{ STATE[i.key]=Object.assign({},STATE[i.key],{tested:chk.checked,ts:chk.checked?new Date().toISOString():null}); saveState(STATE); renderSummary(); renderCards(); };
+  const body=document.createElement("div"); body.className="cbody";
+  const typeCls=i.type.toLowerCase()==="bug"?"type bug":"type";
+  const dueCls="due"+(isOverdue(i.due)&&!st.tested?" over":"");
+  body.innerHTML=`<div class="crow1">`+
+    `<a class="key" href="${SITE}/browse/${i.key}" target="_blank" rel="noopener">${i.key}</a>`+
+    `<span class="${typeCls}">${i.type}</span>`+
+    (i.due?`<span class="${dueCls}">due ${fmtDate(i.due)}${isOverdue(i.due)?" ⚠":""}</span>`:"")+
+    `<span class="upd">upd ${fmtDate(i.updated)}</span>`+
+    `</div><div class="sum">${escapeHtml(i.summary)}</div>`;
+  if(st.tested&&st.ts){ const t=document.createElement("div"); t.className="tstamp"; t.textContent="✓ เทสแล้ว "+fmtDate(st.ts); body.appendChild(t); }
+  const note=document.createElement("textarea"); note.className="note"+((st.note&&st.note.length)?" has":""); note.placeholder="note ของเรา…"; note.value=st.note||"";
+  note.oninput=()=>{ STATE[i.key]=Object.assign({},STATE[i.key],{note:note.value}); saveState(STATE); };
+  const nb=document.createElement("button"); nb.className="notebtn"; nb.textContent=(st.note&&st.note.length)?"":"+ note";
+  nb.onclick=()=>{ note.classList.add("has"); note.focus(); nb.style.display="none"; };
+  body.appendChild(nb); body.appendChild(note);
+  c.appendChild(chk); c.appendChild(body); return c;
+}
+
+function escapeHtml(s){ return (s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+function bindControls(){
+  const search=document.getElementById("search"), hide=document.getElementById("hideTested"), onlyDev=document.getElementById("onlyDev");
+  search.value=PREF.search||""; hide.checked=!!PREF.hideTested; onlyDev.checked=!!PREF.onlyDev;
+  search.oninput=()=>{ PREF.search=search.value; savePref(PREF); renderCards(); };
+  hide.onchange=()=>{ PREF.hideTested=hide.checked; savePref(PREF); renderCards(); };
+  onlyDev.onchange=()=>{ PREF.onlyDev=onlyDev.checked; savePref(PREF); renderCards(); };
+}
+
+document.getElementById("snap").textContent="ข้อมูล snapshot ณ "+fmtDate(SNAPSHOT)+" (รวม "+ISSUES.length+" ใบ) • เครื่องหมายเทสแล้ว/note เก็บในเครื่องนี้ • อยากได้ข้อมูลรอบใหม่บอก Claude ดึงให้";
+bindControls(); renderSummary(); renderCards();
+</script>
+</body>
+</html>

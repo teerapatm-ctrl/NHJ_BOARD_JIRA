@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Pond — Jira Test Tracker</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background:#f6f7f9; color:#1b1f24; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Sarabun",Tahoma,sans-serif; font-size:14px; line-height:1.45; }
+.wrap { max-width:1100px; margin:0 auto; padding:16px; }
+h1 { font-size:18px; margin:0 0 2px; }
+.sub { color:#5b6470; font-size:12px; margin-bottom:6px; }
+.snap { font-size:11px; color:#8a929b; margin-bottom:14px; }
+.summary { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.stat { background:#fff; border:1px solid #e3e6ea; border-radius:10px; padding:10px 14px; min-width:120px; flex:1 1 120px; }
+.stat .n { font-size:22px; font-weight:700; }
+.stat .l { font-size:11px; color:#5b6470; text-transform:uppercase; letter-spacing:.04em; }
+.stat.dev { border-color:#2f6feb; background:#eef3ff; }
+.stat.dev .n { color:#2f6feb; }
+.controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+.controls input[type=text] { flex:1 1 220px; padding:8px 10px; border:1px solid #d6dade; border-radius:8px; font-size:13px; }
+.controls label { font-size:12px; color:#3a4149; display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+.group { margin-bottom:22px; }
+.group h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#3a4149; border-bottom:2px solid #e3e6ea; padding-bottom:6px; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+.group.dev h2 { color:#2f6feb; border-color:#2f6feb; }
+.badge { background:#e3e6ea; color:#3a4149; border-radius:20px; padding:1px 9px; font-size:11px; font-weight:600; }
+.group.dev .badge { background:#2f6feb; color:#fff; }
+.card { background:#fff; border:1px solid #e3e6ea; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; gap:10px; align-items:flex-start; }
+.card.tested { background:#f1f7f1; border-color:#bfe0bf; }
+.chk { margin-top:2px; transform:scale(1.25); cursor:pointer; flex:0 0 auto; }
+.cbody { flex:1 1 auto; min-width:0; }
+.crow1 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.key { font-weight:700; color:#2f6feb; text-decoration:none; }
+.key:hover { text-decoration:underline; }
+.type { font-size:10px; padding:1px 6px; border-radius:4px; background:#eceff2; color:#5b6470; text-transform:uppercase; }
+.type.bug { background:#fde8e8; color:#c0392b; }
+.prio { font-size:11px; color:#7a828c; }
+.due { font-size:11px; color:#7a828c; }
+.due.over { color:#c0392b; font-weight:600; }
+.upd { font-size:11px; color:#9aa1a9; margin-left:auto; }
+.sum { margin:3px 0 0; word-break:break-word; }
+.card.tested .sum { color:#5b6470; }
+.note { width:100%; margin-top:6px; padding:5px 8px; border:1px solid #e3e6ea; border-radius:6px; font-size:12px; font-family:inherit; resize:vertical; min-height:30px; display:none; }
+.card.tested .note, .note.has { display:block; }
+.tstamp { font-size:10px; color:#5a9e5a; margin-top:4px; }
+.notebtn { font-size:11px; color:#7a828c; background:none; border:none; cursor:pointer; padding:2px 0; }
+.empty { color:#9aa1a9; font-size:12px; padding:6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>QA Pond — Jira Test Tracker</h1>
+  <div class="sub">board "งานของ QA-Pond ภาพรวม Outstanding" • labels = QA-Pond, parent = X10-3 • สถานะ <b>TO ASSIGNED → In Progress → DEVELOP → FIXED</b></div>
+  <div class="snap" id="snap"></div>
+
+  <div id="summary" class="summary"></div>
+
+  <div class="controls">
+    <input id="search" type="text" placeholder="ค้นหา key หรือ summary…">
+    <label><input type="checkbox" id="hideTested"> ซ่อนที่เทสแล้ว</label>
+    <label><input type="checkbox" id="onlyDev"> เฉพาะ DEVELOP</label>
+  </div>
+
+  <div id="content"></div>
+</div>
+
+<script>
+const SNAPSHOT = "__SNAPSHOT__";
+const SITE = "https://ngernhaijai.atlassian.net";
+const ORDER = ["TO ASSIGNED", "In Progress", "DEVELOP", "FIXED"];
+const LS_TEST = "qa_pond_tested_v1";
+const LS_PREF = "qa_pond_pref_v1";
+
+const ISSUES = __ISSUES_JSON__;
+
+function loadState(){ try { return JSON.parse(localStorage.getItem(LS_TEST)) || {}; } catch(e){ return {}; } }
+function saveState(s){ localStorage.setItem(LS_TEST, JSON.stringify(s)); }
+function loadPref(){ try { return JSON.parse(localStorage.getItem(LS_PREF)) || {}; } catch(e){ return {}; } }
+function savePref(p){ localStorage.setItem(LS_PREF, JSON.stringify(p)); }
+
+let STATE = loadState();
+let PREF = loadPref();
+const TODAY = new Date(SNAPSHOT + "T00:00:00");
+
+function fmtDate(s){ if(!s) return ""; const d=new Date(s); if(isNaN(d)) return ""; return d.toLocaleDateString("th-TH",{day:"2-digit",month:"short"}); }
+function isOverdue(due){ if(!due) return false; return new Date(due+"T00:00:00") < TODAY; }
+
+function renderSummary(){
+  const counts={}; ORDER.forEach(s=>counts[s]=0);
+  let devTested=0, devTotal=0;
+  ISSUES.forEach(i=>{ if(counts[i.status]!=null) counts[i.status]++; if(i.status==="DEVELOP"){ devTotal++; if(STATE[i.key]&&STATE[i.key].tested) devTested++; }});
+  const el=document.getElementById("summary"); el.innerHTML="";
+  ORDER.forEach(s=>{
+    const d=document.createElement("div"); d.className="stat"+(s==="DEVELOP"?" dev":"");
+    let extra = s==="DEVELOP" ? `<div class="l" style="margin-top:4px;color:#2f6feb">เทสแล้ว ${devTested}/${devTotal}</div>` : "";
+    d.innerHTML=`<div class="n">${counts[s]}</div><div class="l">${s}</div>${extra}`; el.appendChild(d);
+  });
+}
+
+function passFilter(i){
+  const q=(PREF.search||"").toLowerCase().trim();
+  if(q && !(i.key.toLowerCase().includes(q)||i.summary.toLowerCase().includes(q))) return false;
+  if(PREF.onlyDev && i.status!=="DEVELOP") return false;
+  if(PREF.hideTested && STATE[i.key] && STATE[i.key].tested) return false;
+  return true;
+}
+
+function renderCards(){
+  const root=document.getElementById("content"); root.innerHTML="";
+  ORDER.forEach(status=>{
+    const all=ISSUES.filter(i=>i.status===status).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+    const list=all.filter(passFilter);
+    if(all.length===0) return;
+    const g=document.createElement("div"); g.className="group"+(status==="DEVELOP"?" dev":"");
+    g.innerHTML=`<h2>${status} <span class="badge">${list.length}${list.length!==all.length?"/"+all.length:""}</span></h2>`;
+    if(list.length===0){ const e=document.createElement("div"); e.className="empty"; e.textContent="(ซ่อนตามตัวกรอง)"; g.appendChild(e); }
+    list.forEach(i=>g.appendChild(card(i)));
+    root.appendChild(g);
+  });
+}
+
+function card(i){
+  const st=STATE[i.key]||{};
+  const c=document.createElement("div"); c.className="card"+(st.tested?" tested":"");
+  const chk=document.createElement("input"); chk.type="checkbox"; chk.className="chk"; chk.checked=!!st.tested; chk.title="ทำเครื่องหมายว่าเทสแล้ว";
+  chk.onchange=()=>{ STATE[i.key]=Object.assign({},STATE[i.key],{tested:chk.checked,ts:chk.checked?new Date().toISOString():null}); saveState(STATE); renderSummary(); renderCards(); };
+  const body=document.createElement("div"); body.className="cbody";
+  const typeCls=i.type.toLowerCase()==="bug"?"type bug":"type";
+  const dueCls="due"+(isOverdue(i.due)&&!st.tested?" over":"");
+  body.innerHTML=`<div class="crow1">`+
+    `<a class="key" href="${SITE}/browse/${i.key}" target="_blank" rel="noopener">${i.key}</a>`+
+    `<span class="${typeCls}">${i.type}</span>`+
+    (i.due?`<span class="${dueCls}">due ${fmtDate(i.due)}${isOverdue(i.due)?" ⚠":""}</span>`:"")+
+    `<span class="upd">upd ${fmtDate(i.updated)}</span>`+
+    `</div><div class="sum">${escapeHtml(i.summary)}</div>`;
+  if(st.tested&&st.ts){ const t=document.createElement("div"); t.className="tstamp"; t.textContent="✓ เทสแล้ว "+fmtDate(st.ts); body.appendChild(t); }
+  const note=document.createElement("textarea"); note.className="note"+((st.note&&st.note.length)?" has":""); note.placeholder="note ของเรา…"; note.value=st.note||"";
+  note.oninput=()=>{ STATE[i.key]=Object.assign({},STATE[i.key],{note:note.value}); saveState(STATE); };
+  const nb=document.createElement("button"); nb.className="notebtn"; nb.textContent=(st.note&&st.note.length)?"":"+ note";
+  nb.onclick=()=>{ note.classList.add("has"); note.focus(); nb.style.display="none"; };
+  body.appendChild(nb); body.appendChild(note);
+  c.appendChild(chk); c.appendChild(body); return c;
+}
+
+function escapeHtml(s){ return (s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+function bindControls(){
+  const search=document.getElementById("search"), hide=document.getElementById("hideTested"), onlyDev=document.getElementById("onlyDev");
+  search.value=PREF.search||""; hide.checked=!!PREF.hideTested; onlyDev.checked=!!PREF.onlyDev;
+  search.oninput=()=>{ PREF.search=search.value; savePref(PREF); renderCards(); };
+  hide.onchange=()=>{ PREF.hideTested=hide.checked; savePref(PREF); renderCards(); };
+  onlyDev.onchange=()=>{ PREF.onlyDev=onlyDev.checked; savePref(PREF); renderCards(); };
+}
+
+document.getElementById("snap").textContent="ข้อมูล snapshot ณ "+fmtDate(SNAPSHOT)+" (รวม "+ISSUES.length+" ใบ) • เครื่องหมายเทสแล้ว/note เก็บในเครื่องนี้ • อยากได้ข้อมูลรอบใหม่บอก Claude ดึงให้";
+bindControls(); renderSummary(); renderCards();
+</script>
+</body>
+</html>

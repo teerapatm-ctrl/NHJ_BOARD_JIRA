@@ -1,0 +1,5 @@
+# Netlify just publishes the pre-built file that GitHub Actions commits.
+# No build step needed (the HTML is generated in CI, not on Netlify).
+[build]
+  publish = "public"
+  command = ""
